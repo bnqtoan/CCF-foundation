@@ -2,37 +2,109 @@
 <html lang="vi">
 <head>
   <meta charset="UTF-8">
-  <title>Color Blocks</title>
+  <title>Color Blocks 3D</title>
   <style>
-    body {
-      display: flex;
-      gap: 24px;
-      justify-content: center;
-      align-items: center;
-      height: 100vh;
-      margin: 0;
-      background: #f0f0f0;
-    }
-    .block {
-      width: 120px;
-      height: 120px;
-      border-radius: 12px;
-    }
-    body { flex-wrap: wrap; }
-    .red    { background: #e53935; }
-    .yellow { background: #fdd835; }
-    .blue   { background: #1e88e5; }
-    .orange { background: #fb8c00; }
-    .pink   { background: #e91e8c; }
-    .purple { background: #8e24aa; }
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { background: #0a0a0f; overflow: hidden; }
+    canvas { display: block; }
   </style>
 </head>
 <body>
-  <div class="block red"></div>
-  <div class="block yellow"></div>
-  <div class="block blue"></div>
-  <div class="block orange"></div>
-  <div class="block pink"></div>
-  <div class="block purple"></div>
+  <script type="importmap">
+    { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.165.0/build/three.module.js" } }
+  </script>
+  <script type="module">
+    import * as THREE from 'three';
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x0a0a0f);
+    scene.fog = new THREE.Fog(0x0a0a0f, 10, 30);
+
+    const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.1, 100);
+    camera.position.set(0, 0, 8);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(innerWidth, innerHeight);
+    renderer.setPixelRatio(devicePixelRatio);
+    renderer.shadowMap.enabled = true;
+    document.body.appendChild(renderer.domElement);
+
+    const ambient = new THREE.AmbientLight(0xffffff, 0.3);
+    scene.add(ambient);
+
+    const pointLight = new THREE.PointLight(0xffffff, 2, 20);
+    pointLight.position.set(0, 5, 5);
+    pointLight.castShadow = true;
+    scene.add(pointLight);
+
+    const colors = [0xe53935, 0xfdd835, 0x1e88e5, 0xfb8c00, 0xe91e8c, 0x8e24aa];
+    const positions = [
+      [-3, 1.5, 0], [0, 1.5, 0], [3, 1.5, 0],
+      [-3, -1.5, 0], [0, -1.5, 0], [3, -1.5, 0],
+    ];
+
+    const boxes = colors.map((color, i) => {
+      const geo = new THREE.BoxGeometry(1.6, 1.6, 1.6);
+      const mat = new THREE.MeshStandardMaterial({
+        color,
+        metalness: 0.3,
+        roughness: 0.2,
+        emissive: color,
+        emissiveIntensity: 0.15,
+      });
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.position.set(...positions[i]);
+      mesh.castShadow = true;
+      scene.add(mesh);
+
+      const light = new THREE.PointLight(color, 0.8, 4);
+      light.position.set(...positions[i]);
+      scene.add(light);
+
+      return { mesh, light, basePos: [...positions[i]], phase: i * (Math.PI * 2 / 6) };
+    });
+
+    const floorGeo = new THREE.PlaneGeometry(30, 30);
+    const floorMat = new THREE.MeshStandardMaterial({ color: 0x111118, roughness: 0.9 });
+    const floor = new THREE.Mesh(floorGeo, floorMat);
+    floor.rotation.x = -Math.PI / 2;
+    floor.position.y = -3.5;
+    floor.receiveShadow = true;
+    scene.add(floor);
+
+    window.addEventListener('resize', () => {
+      camera.aspect = innerWidth / innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(innerWidth, innerHeight);
+    });
+
+    let t = 0;
+    function animate() {
+      requestAnimationFrame(animate);
+      t += 0.016;
+
+      boxes.forEach(({ mesh, light, basePos, phase }) => {
+        const floatY = Math.sin(t * 1.2 + phase) * 0.3;
+        mesh.position.y = basePos[1] + floatY;
+        light.position.y = basePos[1] + floatY;
+
+        mesh.rotation.x = t * 0.5 + phase;
+        mesh.rotation.y = t * 0.7 + phase;
+
+        mesh.material.emissiveIntensity = 0.1 + Math.abs(Math.sin(t * 1.5 + phase)) * 0.4;
+        light.intensity = 0.5 + Math.abs(Math.sin(t * 1.5 + phase)) * 1.2;
+      });
+
+      camera.position.x = Math.sin(t * 0.15) * 1.5;
+      camera.position.y = Math.cos(t * 0.1) * 0.8;
+      camera.lookAt(0, 0, 0);
+
+      pointLight.position.x = Math.sin(t * 0.5) * 4;
+      pointLight.position.z = Math.cos(t * 0.5) * 4 + 3;
+
+      renderer.render(scene, camera);
+    }
+    animate();
+  </script>
 </body>
 </html>
